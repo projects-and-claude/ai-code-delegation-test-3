@@ -30,42 +30,48 @@ This file covers two things: a critique of the *Identity* section in `DESIGN.md`
 > **Strata** is a voxel sandbox about digging *down*. You are a surveyor who carves a path through layered underground worlds, shapes the rock to survive it, and upgrades your tools to reach the next depth, until you find what lies at the bottom.
 
 ### Pillars (use these to settle design arguments)
-1. **Depth is progress.** The y-coordinate is the progression bar. Every major goal lies below you.
-2. **The rock fights back.** Terrain is the antagonist: cave-ins, floods, heat and gas. There are no zombies.
-3. **Shape, don't just place.** The main verbs work on *areas* of rock, not single cubes.
-4. **Read the ground.** Knowing what lies beneath (surveying) is a skill and a tool, not a guess.
+1. **Depth is progress, width is discovery.** Every big goal is below you, and the way down is always found *sideways*.
+2. **The rock fights back.** Terrain is the antagonist: cave-ins, floods, heat, gas and tremors. It is active, not static.
+3. **Shape, don't just place.** The main verbs work on *areas* of rock, and collapse is a tool as much as a threat.
+4. **Read the ground.** Surveying turns the unknown into informed risk.
+5. **Get back out.** Loot is only safe once it reaches a camp. The trip back up is part of the run.
 
 ### Core loop
 ```
-Survey ──► Excavate ──► Brace / shape ──► Haul back up ──► Refine ──► Upgrade tools ──► (deeper) Survey
+Arrive in layer ──► Explore caves sideways (survey, light, brace) ──► Find key resource + a Fault breach
+      ▲                                                                       │
+      └── Upgrade at camp ◄── Haul back to camp (extraction pressure) ◄───────┘
 ```
-- **Session goal (about 30–60 min):** open a shaft to the next layer, or finish one upgrade.
-- **Run goal (about 10–20 h):** reach **The Hollow** at the bottom of the world.
-- **Sandbox afterwards:** all tools stay unlocked, and the world is yours to reshape.
+- **Moment to moment (seconds):** read cracks and sounds, choose to dig or walk, place light, brace.
+- **Expedition (10–20 min):** leave a camp, push into the unknown, return with loot. This is where the tension lives.
+- **Layer (1–2 h):** map the layer, set up a camp, find the breach, descend.
+- **Run (15–25 h):** reach **The Hollow**. After that, a free sandbox.
+
+See *Where the fun comes from* below for why each step is fun and not a chore.
 
 ### World structure (engine change required)
 | Constant | Old | New | Why |
 |---|---|---|---|
-| Surface (average) | ~64–80 | ~200 | Leaves about 190 blocks of underground |
-| `SEA_LEVEL` | 64 | 196 | Water stays near the surface |
-| `WORLD_HEIGHT` | 256 | 256 | Unchanged |
+| `WORLD_HEIGHT` | 256 | **512** (32 sections per column) | Gives about 440 blocks of underground. Each layer is about 65 blocks tall, enough for multi-level cave systems. |
+| Surface (average) | ~64–80 | ~450 | |
+| `SEA_LEVEL` | 64 | 446 | Water stays near the surface |
 
-The surface (y > ~190) is **base camp**: open sky, building space, the Refinery. The game happens below it.
+Depth on its own is **not** what makes the game long. A 5×5 Excavator could drill 440 blocks in minutes. Length comes from **horizontal content per layer**, plus the gates below that stop players drilling straight down. 512 is chosen for *room*: tall caverns, layered caves and a slow, felt descent. Cost: twice as many sections per column. Air and solid-stone sections are stored as `Uniform`, and the visibility graph culls buried ones, so memory and draw calls grow far less than 2×. Region files double in size.
 
 ### The layers
-The boundaries are noisy (±6 blocks), and each layer has its own palette, ambient tint, sound bed, hazard and tool gate.
+Each layer is a **horizontal level** with its own palette, sound bed, hazard, cave style and tool gate. Boundaries are noisy (±8 blocks).
 
-| # | Layer | y range | Signature blocks | Hazard | Key resource | Tool tier needed |
+| # | Layer | y range | Cave style (what you explore) | Hazard | Key resource | Tier |
 |---|---|---|---|---|---|---|
-| 0 | **Greencap** (surface) | 190–256 | loam, turf, reedstone | none | timber, flint | — |
-| 1 | **Clayshelf** | 150–190 | ochre clay, siltstone | soft ceilings collapse easily | clay (for bracing) | Tier 1 |
-| 2 | **Bonebed** | 110–150 | fossil marl, amberlode | **floods**: aquifer pockets burst | amber (light source) | Tier 2 |
-| 3 | **Basalt Vaults** | 70–110 | columnar basalt, obsidianite | huge caverns, long falls | iron-glass | Tier 3 |
-| 4 | **Glimmer Seams** | 30–70 | geode shell, prism crystal | **gas pockets** that drain stamina | prism (tool cores) | Tier 4 |
-| 5 | **Emberdeep** | 5–30 | cinderrock, slag | **heat**: you need coolant to stay | heartstone | Tier 5 |
-| 6 | **The Hollow** | 0–5 | — (an open void with floating rock) | none: it is the ending | the secret | — |
+| 0 | **Greencap** (surface) | 430–512 | hills, sinkholes into Clayshelf | none | timber, flint | — |
+| 1 | **Clayshelf** | 360–430 | narrow winding tunnels, low ceilings | collapses | clay | 1 |
+| 2 | **Bonebed** | 290–360 | flooded galleries, giant fossil skeletons | floods | amber | 2 |
+| 3 | **Basalt Vaults** | 210–290 | huge caverns, pillars, chasms | falls, tremors | iron-glass | 3 |
+| 4 | **Glimmer Seams** | 130–210 | geode chambers, crystal mazes | gas | prism | 4 |
+| 5 | **Emberdeep** | 40–130 | lava rivers, slag bridges | heat | heartstone | 5 |
+| 6 | **The Hollow** | 0–40 | an open void with floating rock | — | the ending | — |
 
-**Rule:** a layer's blocks can't be broken until you have the matching tool tier. The boundary is a hard wall, and getting through it is a milestone. A finer **hardness** value within a tier controls dig speed.
+**Layer floors are Fault Rock.** Fault Rock is unbreakable at any tier. The only ways down are **breaches**: 2–4 natural fault cracks per 512×512 area, placed deterministically from the seed and *only* reachable through that layer's caves. Your tool tier lets you widen a breach, not ignore the floor.
 
 ### Verbs and tools
 The player carries **one multi-tool** with swappable **heads**. There is no crafting grid.
@@ -84,6 +90,7 @@ The player carries **one multi-tool** with swappable **heads**. There is no craf
 - **v2 (optional):** slope and half-block shapes so the Leveler can truly smooth. This needs a shape field per block, mesher support for sloped faces, and slope collision. It is explicitly not in v1.
 
 ### Signature system: structural stability (cave-ins)
+(Also used by the Tremor director, blast charges and burrowers.)
 Every place and break edit runs a **local support check** within a radius of 6:
 - Each non-bedrock block has a **span** limit by material (clay 3, stone 6, basalt 10, braced: unlimited).
 - If a ceiling block is farther from support than its span limit, it **cracks** (a visual warning plus sound) and falls about 1.5 s later as a falling-block entity.
@@ -99,9 +106,38 @@ This turns digging into decisions about shape, and it is what makes Strata *Stra
 - **Lift line:** the player can build a lift shaft (rails plus a winch block) to haul loads up. This is a mid-game convenience that rewards building good shafts.
 
 ### Failure and stakes
-- **Hazards wear down stamina** (gas, heat, cold water). At zero you **black out** and wake at the last Brace beacon, dropping your hopper contents at the spot where you blacked out (you can recover them).
-- **No combat in v1.** The antagonist is the rock (pillar 2).
-- **Relaxed mode:** no cave-ins and no hopper loss, for sandbox players.
+- **Hazards drain stamina.** At zero you **black out** and wake at your last **camp**. Half of your carried hopper stays where you fell, marked on the depth gauge, and can be recovered.
+- **Relaxed mode:** no cave-ins, no hopper loss, no tremors.
+
+### Where the fun comes from
+The current loop risked being a chore: dig, haul, refine, repeat. Fun needs **decisions under uncertainty, discovery, and mastery**. These systems provide them:
+
+| Source of fun | System | What the player feels |
+|---|---|---|
+| **Discovery** | Landmarks: generated set pieces per layer (fossil giants, geode cathedrals, a sunken bridge, a vault "organ" of basalt pipes) placed at roughly 1 per 128×128 area | "What's around that corner?" Caves are worth walking. |
+| **Risky choices** | Digging costs charge and causes instability. Walking caves is free but long and dangerous. | Shortcut or safe route? |
+| **Toy physics** | Collapse is a tool: **blast charges** and pulling the last brace drop a ceiling on purpose, to open a cavern or seal off a flood | Clever, emergent "I did that" moments |
+| **Traversal mastery** | Rope anchor, brace bridges across chasms, sliding on clay | Crossing the Vaults feels earned |
+| **Expression** | Camps and lift lines that you build and connect between layers | My mine, my network |
+| **Extraction** | A full hopper slows you down, and the trip back is tense | Relief and reward when you reach camp |
+
+**Fun check:** at the end of M6, build a 15-minute grey-box slice of Clayshelf plus Bonebed. If playtesters don't choose to explore one landmark sideways without being told, revisit the design before building more layers.
+
+### Tension without enemies
+Tension = **threat + uncertainty + stakes + time pressure**. None of these needs a monster:
+- **The Tremor director:** a pacing system modelled on an "AI director", but for the rock. It tracks how long you've been below and how much you've disturbed (blocks removed, unbraced spans), then cycles **calm → creaks → tremor → aftershock**. Tremors weaken unbraced spans and can trigger collapses. Calm phases are guaranteed so tension has a rhythm.
+- **Hazards that move:** floods *spread* (a water BFS with a budget per tick), gas clouds *drift* towards low ground, and heat builds over time. Every hazard announces itself in advance through sound and particles.
+- **Darkness as a resource:** deep caves are black apart from emissive blocks. Amber lamps are limited, so where you place light is a choice.
+- **Stakes:** carried loot and the trip back (pillar 5).
+- **Later (not v1): non-combat creatures** that interact with the physics instead of attacking you. *Burrowers* tunnel and destabilize rock, and *lumen moths* eat light sources. They give life and threat without turning the game into combat.
+
+### Why caves matter (horizontal play)
+The worry was right: in the earlier version the optimal play was to drill straight down, which made caves pointless. These rules fix it:
+1. **Fault Rock floors plus breaches:** you *must* travel sideways to go down.
+2. **Key resources live in caves:** tier ores generate only on exposed cave walls in deep pockets, at least 48 blocks from any breach. Solid rock holds only common filler.
+3. **Charge makes walking cheaper than digging.** Caves are the efficient route, and digging is the tactical shortcut.
+4. **Landmarks and lore** (fossil murals that hint at The Hollow) reward exploration directly.
+5. **Camps:** each layer needs a camp (a respawn point, a hopper drop-off, a lift line anchor), and setting one up is a horizontal project.
 
 ### Art direction (decided)
 - **16×16 pixel textures with a strict palette:** 8 colours per layer plus a shared neutral ramp. Each layer is recognisable by colour alone.
@@ -128,11 +164,13 @@ This turns digging into decisions about shape, and it is what makes Strata *Stra
 
 ### Changes needed in DESIGN.md
 1. Identity work moves before engine milestones: **M2** gets the layer palette and art test, and **M4** gets the multi-tool (Pick, Excavator, Filler) and the hopper instead of the hotbar.
-2. `SEA_LEVEL` goes to 196 and the generator gains layer bands with noisy boundaries.
+2. `WORLD_HEIGHT` goes to 512 and `SEA_LEVEL` to 446. The generator gains layer bands, Fault Rock floors, breaches, a cave style per layer, and landmarks.
 3. A new **support-check plus falling-block** system (M6), with tests for span limits.
 4. The ambient and haze **depth tint** plus an emissive channel join the v1 renderer.
 5. The `Command` API gains area commands (`Excavate{center, size}`, `Fill`, `Level`, `Brace`).
-6. M9 becomes **Refinery, upgrade tree, hazards, The Hollow ending**.
+6. M6 ends with the **fun-check grey-box slice**.
+7. M9 becomes **Refinery, upgrade tree, Tremor director, moving hazards, camps, The Hollow ending**.
+8. New systems to add to the risks table: hazard simulation budgets (flood and gas BFS) and director pacing tuning.
 
 ### Open questions
 - Is The Hollow a narrative ending (lore found in the Bonebed fossils) or only a visual reveal?
